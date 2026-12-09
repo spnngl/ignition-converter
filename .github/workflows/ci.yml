@@ -33,7 +33,7 @@ jobs:
       - uses: golangci/golangci-lint-action@ba0d7d2ec06a0ea1cb5fa41b2e4a3ab91d21278a # v9.3.0
         with:
           # Renovate's github-actions manager updates it.
-          version: v2.15.0
+          version: v2.16.0
       # shellcheck is preinstalled (actions/runner-images, toolset-2604.json).
       - run: shellcheck e2e.sh
       - run: make tidy-check vet test dist
