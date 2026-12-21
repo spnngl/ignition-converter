@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"log"
@@ -33,8 +34,13 @@ type jsonPatchOp struct {
 // handleMutate answers an admission.k8s.io/v1 AdmissionReview for Secrets.
 func handleMutate(w http.ResponseWriter, r *http.Request) {
 	var review admissionv1.AdmissionReview
-	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxReviewSize)).Decode(&review); err != nil {
+	decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxReviewSize))
+	if err := decoder.Decode(&review); err != nil {
 		http.Error(w, fmt.Sprintf("decoding AdmissionReview: %v", err), http.StatusBadRequest)
+		return
+	}
+	if _, err := decoder.Token(); !errors.Is(err, io.EOF) {
+		http.Error(w, "expected a single AdmissionReview", http.StatusBadRequest)
 		return
 	}
 	if review.Request == nil {
