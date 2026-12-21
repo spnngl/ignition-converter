@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	admissionv1 "k8s.io/api/admission/v1"
@@ -99,6 +100,28 @@ func TestMutate(t *testing.T) {
 			resp := review(t, admissionv1.Create, data)
 			if resp.Allowed || resp.Result == nil || resp.Result.Message == "" {
 				t.Errorf("want denial with a message, got %+v", resp)
+			}
+		})
+	}
+}
+
+func TestHandleMutateTrailingData(t *testing.T) {
+	const review = `{"request":{"uid":"abc","operation":"DELETE"}}`
+	for name, tc := range map[string]struct {
+		suffix string
+		want   int
+	}{
+		"whitespace":    {" \n\t", http.StatusOK},
+		"second review": {review, http.StatusBadRequest},
+		"invalid JSON":  {"x", http.StatusBadRequest},
+		"over limit":    {strings.Repeat(" ", maxReviewSize), http.StatusBadRequest},
+	} {
+		t.Run(name, func(t *testing.T) {
+			rec := httptest.NewRecorder()
+			body := strings.NewReader(review + tc.suffix)
+			handleMutate(rec, httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/mutate", body))
+			if rec.Code != tc.want {
+				t.Errorf("status = %d, want %d", rec.Code, tc.want)
 			}
 		})
 	}
